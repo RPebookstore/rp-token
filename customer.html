@@ -265,7 +265,7 @@ button:disabled{
 
 <main>
 
- <div id="loading">दुकान की जानकारी लोड हो रही है...</div>
+ <div id="loading">जानकारी लोड हो रही है...</div>
 
  <!-- TOKEN BOOKING FORM -->
 
@@ -565,7 +565,7 @@ async function loadShop(){
 
   if(!shopSlug){
 
-   throw new Error("दुकान का लिंक सही नहीं है।");
+   throw new Error("व्यवसाय का लिंक सही नहीं है।");
 
   }
 
@@ -577,7 +577,7 @@ async function loadShop(){
 
   if(!data || !data.success){
 
-   throw new Error(data?.message || "दुकान नहीं मिली।");
+   throw new Error(data?.message || "व्यवसाय नहीं मिली।");
 
   }
 
@@ -597,7 +597,7 @@ async function loadShop(){
 
    $("bookingForm").style.display="none";
 
-   showMessage("इस दुकान पर अभी कोई सक्रिय सेवा उपलब्ध नहीं है।",true);
+   showMessage("इस व्यवसाय पर अभी कोई सक्रिय सेवा उपलब्ध नहीं है।",true);
 
    return;
 
@@ -637,7 +637,7 @@ async function loadShop(){
 
  }catch(error){
 
-  $("loading").textContent=error.message || "दुकान लोड नहीं हुई।";
+  $("loading").textContent=error.message || "लोड नहीं हुई।";
 
  }
 
