@@ -34,6 +34,7 @@ body{font-family:Inter,'Noto Sans Devanagari',Arial,sans-serif;background:#f5f7f
 .d{background:#fff3e8;border-color:#ffead5}.d .ico{color:#c2410c}
 .e{background:#fff0f5;border-color:#fce0eb}.e .ico{color:#be185d}
 .f{background:#eff0ff;border-color:#e0e7ff}.f .ico{color:#4338ca}
+.g{background:#eafbf0;border-color:#bbf7d0}.g .ico{color:#15803d}
 .note{margin-top:17px;padding:13px 14px;background:white;border:1px solid #e7ebf3;border-radius:11px;color:#64748b;font-size:10px;line-height:1.7}
 .msg{margin-top:14px;padding:12px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;border-radius:9px;font-size:11px;display:none}
 @media(max-width:600px){
@@ -75,24 +76,77 @@ body{font-family:Inter,'Noto Sans Devanagari',Arial,sans-serif;background:#f5f7f
  </div>
 
  <section class="grid">
-  <a class="tile a" id="tokensLink" href="manage-queue.html"><span class="ico">▤</span><span><span class="name">Tokens</span><span class="desc">Queue management</span></span></a>
-  <a class="tile b" id="reportsLink" href="reports.html"><span class="ico">▥</span><span><span class="name">Reports</span><span class="desc">Token reports</span></span></a>
-  <a class="tile c" id="servicesLink" href="services.html"><span class="ico">✂</span><span><span class="name">Services</span><span class="desc">Manage services</span></span></a>
-  <a class="tile d" id="qrLink" href="qr-code.html"><span class="ico">▦</span><span><span class="name">QR Code</span><span class="desc">Customer QR</span></span></a>
-  <a class="tile e" id="settingsLink" href="shop-settings.html"><span class="ico">⚙</span><span><span class="name">Settings</span><span class="desc">Shop settings</span></span></a>
-  <a class="tile f" href="dashboard.html#myShops"><span class="ico">🏪</span><span><span class="name">My Shops</span><span class="desc">Switch business</span></span></a>
+
+  <a class="tile g" id="createTokenLink" href="#">
+   <span class="ico">＋</span>
+   <span>
+    <span class="name">Create Token</span>
+    <span class="desc">ग्राहक का नया टोकन बनाएँ</span>
+   </span>
+  </a>
+
+  <a class="tile a" id="tokensLink" href="manage-queue.html">
+   <span class="ico">▤</span>
+   <span>
+    <span class="name">Tokens</span>
+    <span class="desc">Queue management</span>
+   </span>
+  </a>
+
+  <a class="tile b" id="reportsLink" href="reports.html">
+   <span class="ico">▥</span>
+   <span>
+    <span class="name">Reports</span>
+    <span class="desc">Token reports</span>
+   </span>
+  </a>
+
+  <a class="tile c" id="servicesLink" href="services.html">
+   <span class="ico">✂</span>
+   <span>
+    <span class="name">Services</span>
+    <span class="desc">Manage services</span>
+   </span>
+  </a>
+
+  <a class="tile d" id="qrLink" href="qr-code.html">
+   <span class="ico">▦</span>
+   <span>
+    <span class="name">QR Code</span>
+    <span class="desc">Customer QR</span>
+   </span>
+  </a>
+
+  <a class="tile e" id="settingsLink" href="shop-settings.html">
+   <span class="ico">⚙</span>
+   <span>
+    <span class="name">Settings</span>
+    <span class="desc">Shop settings</span>
+   </span>
+  </a>
+
+  <a class="tile f" href="dashboard.html#myShops">
+   <span class="ico">🏪</span>
+   <span>
+    <span class="name">My Shops</span>
+    <span class="desc">Switch business</span>
+   </span>
+  </a>
+
  </section>
 
  <div class="note">
-  नोट: यह पेज चुनी गई दुकान का ID फीचर पेजों के URL में भेजता है। उन फीचर पेजों को भी इस ID को पढ़कर उसी दुकान का डेटा दिखाने के लिए कॉन्फ़िगर होना चाहिए।
+  नोट: यह पेज चुनी गई दुकान का ID फीचर पेजों के URL में भेजता है। Create Token विकल्प उसी दुकान के slug के आधार पर customer.html खोलेगा।
  </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/js/config.js"></script>
+
 <script>
 (async()=>{
  "use strict";
+
  const db=window.supabaseClient;
  const params=new URLSearchParams(location.search);
  const shopId=params.get("shop");
@@ -152,7 +206,22 @@ body{font-family:Inter,'Noto Sans Devanagari',Arial,sans-serif;background:#f5f7f
  files.forEach(([id,file])=>{
   document.getElementById(id).href=file+query;
  });
+
+ // Create Token: Open customer.html for this selected shop
+ const createTokenLink=document.getElementById("createTokenLink");
+
+ if(shop.slug){
+  createTokenLink.href="customer.html?shop="+encodeURIComponent(shop.slug);
+ }else{
+  createTokenLink.href="#";
+  createTokenLink.addEventListener("click",event=>{
+   event.preventDefault();
+   fail("इस दुकान का Shop Slug उपलब्ध नहीं है।");
+  });
+ }
+
 })();
 </script>
+
 </body>
 </html>
