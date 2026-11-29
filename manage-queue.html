@@ -70,9 +70,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <main>
 
 <div class="card">
-<label for="shopSelect">अपनी दुकान चुनें</label>
+<label for="shopSelect">अपनी व्यवसाय चुनें</label>
 <select id="shopSelect">
-<option value="">दुकान लोड हो रही है...</option>
+<option value="">व्यवसाय लोड हो रहा है...</option>
 </select>
 <p class="small" id="shopInfo"></p>
 </div>
@@ -253,9 +253,9 @@ async function loadShops() {
     ])];
 
     if (!ids.length) {
-        $("shopSelect").innerHTML = '<option value="">कोई दुकान नहीं मिली</option>';
+        $("shopSelect").innerHTML = '<option value="">कोई व्यवसाय नहीं मिली</option>';
         $("queueList").innerHTML =
-            '<div class="empty">आपके खाते से कोई सक्रिय दुकान जुड़ी नहीं है।</div>';
+            '<div class="empty">आपके खाते से कोई सक्रिय व्यवसाय जुड़ी नहीं है।</div>';
         return;
     }
 
@@ -269,7 +269,7 @@ async function loadShops() {
 
     shops = shopData || [];
 
-    $("shopSelect").innerHTML = '<option value="">दुकान चुनें</option>' +
+    $("shopSelect").innerHTML = '<option value="">व्यवसाय चुनें</option>' +
         shops.map(shop =>
             `<option value="${escapeText(shop.id)}">${escapeText(shop.name)}</option>`
         ).join("");
@@ -286,7 +286,7 @@ async function selectShop() {
 
     if (!currentShop) return;
 
-    $("shopInfo").textContent = "दुकान: " + currentShop.name;
+    $("shopInfo").textContent = "व्यवसाय: " + currentShop.name;
     hideMessage();
     await loadQueue();
 }
@@ -388,7 +388,7 @@ function tokenCard(t, finished=false) {
 
 async function callNext() {
     if (!currentShop) {
-        showMessage("पहले दुकान चुनें।", true);
+        showMessage("पहले व्यवसाय चुनें।", true);
         return;
     }
 
@@ -408,7 +408,7 @@ async function callNext() {
                 data?.message || "कोई Waiting टोकन नहीं है।";
         } else {
             $("callMessage").textContent =
-                "टोकन " + data.token_code + " बुलाया गया। ग्राहक: " + data.customer_name;
+                "टोकन " + data.token_code + " बुलाया गया। व्यक्ति: " + data.customer_name;
         }
 
         await loadQueue();
