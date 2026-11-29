@@ -168,6 +168,25 @@ button:disabled{
  text-align:center;
 }
 
+/* NEW TOKEN BUTTON */
+
+.new-token-btn{
+ width:auto;
+ display:block;
+ margin:0 0 14px auto;
+ padding:8px 12px;
+ background:#eff6ff;
+ color:#1d4ed8;
+ border:1px solid #bfdbfe;
+ border-radius:8px;
+ font-size:12px;
+ font-weight:bold;
+}
+
+.new-token-btn:hover{
+ background:#dbeafe;
+}
+
 .token-number{
  font-size:48px;
  font-weight:900;
@@ -233,6 +252,7 @@ button:disabled{
  color:#64748b;
  font-size:13px;
 }
+
 </style>
 </head>
 
@@ -248,6 +268,7 @@ button:disabled{
  <div id="loading">दुकान की जानकारी लोड हो रही है...</div>
 
  <!-- TOKEN BOOKING FORM -->
+
  <div class="card" id="bookingCard" style="display:none">
 
   <h1 class="shop-name" id="shopName"></h1>
@@ -308,7 +329,18 @@ button:disabled{
 
 
  <!-- TOKEN RESULT / RECEIPT -->
+
  <div class="card" id="result" style="display:none">
+
+  <!-- NEW TOKEN BUTTON -->
+
+  <button
+   type="button"
+   class="new-token-btn"
+   id="newTokenBtn"
+  >
+   ＋ New Token
+  </button>
 
   <div id="tokenTicket" class="ticket-card">
 
@@ -386,6 +418,7 @@ function showMessage(text,isError=true){
  box.className="notice "+(isError?"error":"success");
 
  box.style.display="block";
+
 }
 
 
@@ -465,6 +498,7 @@ function updatePrice(){
   info.textContent="";
 
   return;
+
  }
 
  info.textContent="सेवा शुल्क: ₹"+selected.price;
@@ -572,6 +606,7 @@ async function loadShop(){
   renderServices();
 
   // Check if an existing token is saved in this browser
+
   const savedTicket=sessionStorage.getItem("rp_token_"+shopSlug);
 
   if(savedTicket){
@@ -597,6 +632,7 @@ async function loadShop(){
   }
 
   // No saved token: show booking form
+
   $("bookingCard").style.display="block";
 
  }catch(error){
@@ -704,6 +740,7 @@ $("bookingForm").addEventListener("submit",async event=>{
 
 
   // Prepare token details
+
   const ticket={
 
    shop_name:data.shop_name || shopInfo.shop_name,
@@ -728,13 +765,16 @@ $("bookingForm").addEventListener("submit",async event=>{
 
 
   // Save token in this browser session
+
   sessionStorage.setItem(
    "rp_token_"+shopSlug,
    JSON.stringify(ticket)
   );
-sessionStorage.setItem("rp_token_last_shop", shopSlug);
+
+  sessionStorage.setItem("rp_token_last_shop", shopSlug);
 
   // Display token receipt
+
   displayToken(ticket);
 
 
@@ -747,6 +787,52 @@ sessionStorage.setItem("rp_token_last_shop", shopSlug);
   button.textContent="मेरा टोकन बनाएँ";
 
  }
+
+});
+
+
+/* CREATE ANOTHER / NEW TOKEN */
+
+$("newTokenBtn").addEventListener("click",()=>{
+
+ // Remove only the current shop's saved ticket from this browser session
+
+ sessionStorage.removeItem("rp_token_"+shopSlug);
+
+ // Hide old receipt and show booking form
+
+ $("result").style.display="none";
+
+ $("bookingCard").style.display="block";
+
+ // Reset customer details and selected service
+
+ $("bookingForm").reset();
+
+ // Hide old messages
+
+ $("message").style.display="none";
+
+ // Restore booking availability according to shop status
+
+ setBookingEnabled(Boolean(shopInfo?.can_book));
+
+ // Reset submit button
+
+ $("submitBtn").textContent="मेरा टोकन बनाएँ";
+
+ $("submitBtn").disabled=!shopInfo?.can_book;
+
+ // Clear price information
+
+ updatePrice();
+
+ // Scroll to top
+
+ window.scrollTo({
+  top:0,
+  behavior:"smooth"
+ });
 
 });
 
