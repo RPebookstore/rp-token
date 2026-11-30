@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -7,7 +6,6 @@
 <title>RP TOKEN - Queue Management</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/js/config.js"></script>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f3f5f9;color:#172033;font-family:Arial,sans-serif}
@@ -46,21 +44,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .error{background:#fef2f2;color:#b91c1c}
 .empty{text-align:center;color:#64748b;padding:25px 10px}
 .small{font-size:12px;color:#64748b}
-
-@media(max-width:500px){
-.stats{gap:6px}
-.stat{padding:11px 5px}
-.stat strong{font-size:21px}
-.token-top{align-items:flex-start}
-}
-
 .back-dashboard{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:9px 13px;border-radius:9px;background:#ffffff1c;border:1px solid #ffffff45;color:white;text-decoration:none;font-size:13px;font-weight:700}
-.back-dashboard:hover{background:#ffffff30}
+.auto-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.auto-status{font-weight:bold;font-size:14px}
+.timer{font-size:15px;font-weight:bold;color:#166534;margin-top:8px}
+@media(max-width:500px){.stats{gap:6px}.stat{padding:11px 5px}.stat strong{font-size:21px}.token-top{align-items:flex-start}}
 </style>
 </head>
-
 <body>
-
 <header>
 <h2>RP TOKEN</h2>
 <p>Shop Queue Management Dashboard</p>
@@ -68,399 +59,300 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </header>
 
 <main>
-
 <div class="card">
 <label for="shopSelect">अपनी व्यवसाय चुनें</label>
-<select id="shopSelect">
-<option value="">व्यवसाय लोड हो रहा है...</option>
-</select>
+<select id="shopSelect"><option value="">व्यवसाय लोड हो रहा है...</option></select>
 <p class="small" id="shopInfo"></p>
 </div>
 
 <div class="card">
+<div class="auto-row">
+<div>
+<h3 class="section-title" style="margin-bottom:5px">⚙️ Automatic Queue</h3>
+<div class="small">पहला टोकन आप Call करेंगे; उसके बाद अगला टोकन अपने आप शुरू होगा।</div>
+</div>
+<button id="autoToggleBtn" class="gray" disabled>लोड हो रहा है...</button>
+</div>
+<p class="small" id="autoInfo">Auto Queue बंद रहने पर पुराना Manual Queue सिस्टम चलेगा।</p>
+</div>
+
+<div class="card">
 <div class="stats">
-<div class="stat">
-<strong id="waitingCount">0</strong>
-<span>Waiting</span>
-</div>
-
-<div class="stat">
-<strong id="calledCount">0</strong>
-<span>Called</span>
-</div>
-
-<div class="stat">
-<strong id="servingCount">0</strong>
-<span>Serving</span>
-</div>
+<div class="stat"><strong id="waitingCount">0</strong><span>Waiting</span></div>
+<div class="stat"><strong id="calledCount">0</strong><span>Called</span></div>
+<div class="stat"><strong id="servingCount">0</strong><span>Serving</span></div>
 </div>
 </div>
 
 <div class="card">
-<button class="primary" id="callNextBtn" style="width:100%;padding:14px;font-size:16px">
-📢 CALL NEXT TOKEN
-</button>
+<button class="primary" id="callNextBtn" style="width:100%;padding:14px;font-size:16px">📢 CALL NEXT TOKEN</button>
 <p class="small" id="callMessage"></p>
 </div>
 
 <div class="card">
 <h3 class="section-title">🔔 वर्तमान कतार</h3>
-<div id="queueList">
-<div class="empty">कतार लोड हो रही है...</div>
-</div>
+<div id="queueList"><div class="empty">कतार लोड हो रही है...</div></div>
 </div>
 
 <div class="card">
 <h3 class="section-title">✅ आज पूरे हुए / बंद टोकन</h3>
-<div id="finishedList">
-<div class="empty">लोड हो रहा है...</div>
-</div>
+<div id="finishedList"><div class="empty">लोड हो रहा है...</div></div>
 </div>
 
 <div class="small" style="text-align:center;padding:10px">
-हर 5 सेकंड में Queue अपने-आप अपडेट होती है।
+हर 5 सेकंड में Queue अपडेट होती है।
 <br><span id="lastUpdated"></span>
 </div>
-
 <div id="message" class="notice" style="display:none;margin-bottom:20px"></div>
-
 </main>
 
 <script>
 (() => {
 "use strict";
-
 const db = window.supabaseClient;
 const $ = id => document.getElementById(id);
+let currentUser=null, shops=[], currentShop=null, tokens=[];
+let refreshing=false, autoEnabled=false, autoStartedDate=null, shopSettings=null;
 
-let currentUser = null;
-let shops = [];
-let currentShop = null;
-let tokens = [];
-let refreshing = false;
+if(!db){showMessage("Supabase कनेक्शन नहीं मिला। config.js जाँचें।",true);return;}
 
-if (!db) {
-    showMessage("Supabase कनेक्शन नहीं मिला। config.js जाँचें।", true);
-    return;
+function showMessage(message,error=false){
+ const box=$("message"); box.textContent=message;
+ box.className=error?"notice error":"notice"; box.style.display="block";
+}
+function hideMessage(){$("message").style.display="none";}
+function escapeText(value){
+ return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char]));
+}
+function todayInTimezone(timezone){
+ try{return new Intl.DateTimeFormat("en-CA",{timeZone:timezone||"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+ catch{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+}
+function timeText(value){
+ if(!value)return "";
+ return new Date(value).toLocaleTimeString("hi-IN",{hour:"2-digit",minute:"2-digit"});
+}
+function statusText(status){
+ return ({waiting:"प्रतीक्षा में",called:"बुलाया गया",serving:"सेवा जारी",completed:"पूरा हुआ",skipped:"छोड़ा गया",cancelled:"रद्द"})[status]||status;
+}
+function statusClass(status){
+ return ["waiting","called","serving","completed","cancelled","skipped"].includes(status)?status:"";
+}
+function formatSeconds(seconds){
+ const s=Math.max(0,Math.floor(seconds||0));
+ return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 }
 
-function showMessage(message, error=false) {
-    const box = $("message");
-    box.textContent = message;
-    box.className = error ? "notice error" : "notice";
-    box.style.display = "block";
+async function initialize(){
+ try{
+  const {data:{session},error}=await db.auth.getSession();
+  if(error)throw error;
+  if(!session){
+   showMessage("पहले Login करें। फिर Queue Dashboard खोलें।",true);
+   $("queueList").innerHTML='<div class="empty">Login आवश्यक है।</div>';return;
+  }
+  currentUser=session.user; await loadShops();
+ }catch(error){showMessage(error.message||"Login जाँचने में समस्या हुई।",true);}
 }
-
-function hideMessage() {
-    $("message").style.display = "none";
+async function loadShops(){
+ const memberResult=await db.from("shop_members").select("shop_id, role").eq("user_id",currentUser.id).eq("is_active",true);
+ if(memberResult.error)throw memberResult.error;
+ const ownerResult=await db.from("shops").select("id, owner_id, name, slug, timezone, is_active").eq("owner_id",currentUser.id).eq("is_active",true);
+ if(ownerResult.error)throw ownerResult.error;
+ const ids=[...new Set([...(memberResult.data||[]).map(x=>x.shop_id),...(ownerResult.data||[]).map(x=>x.id)])];
+ if(!ids.length){
+  $("shopSelect").innerHTML='<option value="">कोई व्यवसाय नहीं मिली</option>';
+  $("queueList").innerHTML='<div class="empty">आपके खाते से कोई सक्रिय व्यवसाय जुड़ी नहीं है।</div>';return;
+ }
+ const {data,error}=await db.from("shops").select("id, owner_id, name, slug, timezone, is_active").in("id",ids).eq("is_active",true);
+ if(error)throw error;
+ shops=data||[];
+ $("shopSelect").innerHTML='<option value="">व्यवसाय चुनें</option>'+shops.map(s=>`<option value="${escapeText(s.id)}">${escapeText(s.name)}</option>`).join("");
+ if(shops.length===1){$("shopSelect").value=shops[0].id;await selectShop();}
 }
-
-function escapeText(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&":"&amp;",
-        "<":"&lt;",
-        ">":"&gt;",
-        '"':"&quot;",
-        "'":"&#039;"
-    })[char]);
+async function selectShop(){
+ currentShop=shops.find(s=>s.id===$("shopSelect").value)||null;
+ if(!currentShop)return;
+ $("shopInfo").textContent="व्यवसाय: "+currentShop.name;
+ hideMessage(); await loadSettings(); await loadQueue();
 }
-
-function todayInTimezone(timezone) {
-    try {
-        return new Intl.DateTimeFormat("en-CA", {
-            timeZone: timezone || "Asia/Kolkata",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit"
-        }).format(new Date());
-    } catch {
-        return new Intl.DateTimeFormat("en-CA", {
-            timeZone: "Asia/Kolkata",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit"
-        }).format(new Date());
-    }
+async function loadSettings(){
+ const {data,error}=await db.from("shop_settings").select("auto_queue_enabled,auto_queue_started_date").eq("shop_id",currentShop.id).maybeSingle();
+ if(error)throw error;
+ if(!data)throw new Error("इस व्यवसाय की shop_settings entry नहीं मिली।");
+ shopSettings=data; autoEnabled=!!data.auto_queue_enabled; autoStartedDate=data.auto_queue_started_date;
+ renderAutoControls();
 }
-
-function timeText(value) {
-    if (!value) return "";
-    return new Date(value).toLocaleTimeString("hi-IN", {
-        hour: "2-digit",
-        minute: "2-digit"
-    });
+function renderAutoControls(){
+ const btn=$("autoToggleBtn");
+ btn.disabled=false;
+ btn.textContent=autoEnabled?"Auto Queue: ON":"Auto Queue: OFF";
+ btn.className=autoEnabled?"green":"gray";
+ $("autoInfo").textContent=autoEnabled
+  ?(autoStartedDate===todayInTimezone(currentShop?.timezone)?"आज Auto Queue शुरू है। पहला टोकन manually Call और Serving करें।":"Auto Queue चालू है। पहला टोकन manually Call और Serving करें।")
+  :"Auto Queue बंद रहने पर पुराना Manual Queue सिस्टम चलेगा।";
 }
-
-function statusText(status) {
-    const map = {
-        waiting: "प्रतीक्षा में",
-        called: "बुलाया गया",
-        serving: "सेवा जारी",
-        completed: "पूरा हुआ",
-        skipped: "छोड़ा गया",
-        cancelled: "रद्द"
-    };
-    return map[status] || status;
+async function toggleAutoQueue(){
+ if(!currentShop)return;
+ const btn=$("autoToggleBtn");btn.disabled=true;
+ try{
+  const next=!autoEnabled;
+  const {error}=await db.from("shop_settings").update({auto_queue_enabled:next}).eq("shop_id",currentShop.id);
+  if(error)throw error;
+  autoEnabled=next;
+  if(!next)autoStartedDate=null;
+  await loadSettings();
+  showMessage(next?"Auto Queue चालू कर दी गई। पहला टोकन Call करके Serving दबाएँ।":"Auto Queue बंद कर दी गई। अब Manual Queue चलेगी।");
+ }catch(e){showMessage("Auto Queue सेटिंग अपडेट नहीं हुई: "+e.message,true);}
+ finally{btn.disabled=false;}
 }
-
-function statusClass(status) {
-    return ["waiting","called","serving","completed","cancelled","skipped"].includes(status)
-        ? status : "";
+async function loadQueue(){
+ if(!currentShop||refreshing)return;
+ refreshing=true;
+ try{
+  const today=todayInTimezone(currentShop.timezone);
+  const {data,error}=await db.from("queue_tokens")
+   .select("id, token_number, token_code, customer_name, status, created_at, called_at, service_id, service_started_at, service_due_at, paused_at, pause_expires_at, remaining_seconds")
+   .eq("shop_id",currentShop.id).eq("queue_date",today).order("token_number",{ascending:true});
+  if(error)throw error;
+  tokens=data||[];renderQueue();
+  $("lastUpdated").textContent="अंतिम अपडेट: "+new Date().toLocaleTimeString("hi-IN");
+ }catch(error){showMessage("Queue लोड नहीं हुई: "+error.message,true);}
+ finally{refreshing=false;}
 }
-
-async function initialize() {
-    try {
-        const {data:{session},error} = await db.auth.getSession();
-        if (error) throw error;
-
-        if (!session) {
-            showMessage("पहले Login करें। फिर Queue Dashboard खोलें।", true);
-            $("queueList").innerHTML =
-                '<div class="empty">Login आवश्यक है।</div>';
-            return;
-        }
-
-        currentUser = session.user;
-        await loadShops();
-
-    } catch (error) {
-        showMessage(error.message || "Login जाँचने में समस्या हुई।", true);
-    }
+function renderQueue(){
+ const waiting=tokens.filter(t=>t.status==="waiting"),called=tokens.filter(t=>t.status==="called"),serving=tokens.filter(t=>t.status==="serving");
+ $("waitingCount").textContent=waiting.length;$("calledCount").textContent=called.length;$("servingCount").textContent=serving.length;
+ const active=tokens.filter(t=>["waiting","called","serving"].includes(t.status));
+ $("queueList").innerHTML=active.length?active.map(t=>tokenCard(t)).join(""):'<div class="empty">अभी कोई सक्रिय टोकन नहीं है।</div>';
+ const finished=tokens.filter(t=>["completed","cancelled","skipped"].includes(t.status)).reverse();
+ $("finishedList").innerHTML=finished.length?finished.map(t=>tokenCard(t,true)).join(""):'<div class="empty">अभी कोई पूरा या बंद टोकन नहीं है।</div>';
+ updateCallButton();
 }
-
-async function loadShops() {
-    const memberResult = await db
-        .from("shop_members")
-        .select("shop_id, role")
-        .eq("user_id", currentUser.id)
-        .eq("is_active", true);
-
-    if (memberResult.error) throw memberResult.error;
-
-    const memberIds = (memberResult.data || []).map(x => x.shop_id);
-
-    const ownerResult = await db
-        .from("shops")
-        .select("id, owner_id, name, slug, timezone, is_active")
-        .eq("owner_id", currentUser.id)
-        .eq("is_active", true);
-
-    if (ownerResult.error) throw ownerResult.error;
-
-    const ids = [...new Set([
-        ...memberIds,
-        ...(ownerResult.data || []).map(x => x.id)
-    ])];
-
-    if (!ids.length) {
-        $("shopSelect").innerHTML = '<option value="">कोई व्यवसाय नहीं मिली</option>';
-        $("queueList").innerHTML =
-            '<div class="empty">आपके खाते से कोई सक्रिय व्यवसाय जुड़ी नहीं है।</div>';
-        return;
-    }
-
-    const {data:shopData,error} = await db
-        .from("shops")
-        .select("id, owner_id, name, slug, timezone, is_active")
-        .in("id", ids)
-        .eq("is_active", true);
-
-    if (error) throw error;
-
-    shops = shopData || [];
-
-    $("shopSelect").innerHTML = '<option value="">व्यवसाय चुनें</option>' +
-        shops.map(shop =>
-            `<option value="${escapeText(shop.id)}">${escapeText(shop.name)}</option>`
-        ).join("");
-
-    if (shops.length === 1) {
-        $("shopSelect").value = shops[0].id;
-        await selectShop();
-    }
+function updateCallButton(){
+ const activeServing=tokens.some(t=>t.status==="serving");
+ const activeCalled=tokens.some(t=>t.status==="called");
+ const btn=$("callNextBtn");
+ if(autoEnabled&&autoStartedDate===todayInTimezone(currentShop?.timezone)){
+  btn.disabled=true;btn.textContent="✓ Auto Queue चल रही है";
+ }else if(autoEnabled&&(activeServing||activeCalled)){
+  btn.disabled=true;btn.textContent="पहले मौजूदा टोकन Serving करें";
+ }else{
+  btn.disabled=activeServing||activeCalled;
+  btn.textContent="📢 CALL NEXT TOKEN";
+ }
 }
-
-async function selectShop() {
-    const shopId = $("shopSelect").value;
-    currentShop = shops.find(s => s.id === shopId) || null;
-
-    if (!currentShop) return;
-
-    $("shopInfo").textContent = "व्यवसाय: " + currentShop.name;
-    hideMessage();
-    await loadQueue();
+function tokenCard(t,finished=false){
+ let buttons="";
+ if(!finished){
+  if(t.status==="called"){
+   buttons+=`<button class="green" onclick="startServing('${t.id}')">▶ Serving</button>`;
+  }
+  if(t.status==="serving"){
+   if(autoEnabled&&t.paused_at){
+    buttons+=`<button class="green" onclick="resumeTimer('${t.id}')">▶ Resume</button>`;
+   }else if(autoEnabled&&t.service_due_at){
+    buttons+=`<button class="orange" onclick="pauseTimer('${t.id}')">Ⅱ Pause (19:59)</button>`;
+   }
+   buttons+=`<button class="green" onclick="changeStatus('${t.id}','completed')">✓ Complete</button>`;
+   if(autoEnabled){
+    const timer=t.paused_at
+     ?`Paused • ${formatSeconds(t.remaining_seconds)} बाकी`
+     :t.service_due_at?`Timer: ${formatSeconds(Math.ceil((new Date(t.service_due_at).getTime()-Date.now())/1000))}`:"Timer शुरू नहीं";
+    buttons+=`<div class="timer">${escapeText(timer)}</div>`;
+   }
+  }
+  if(["waiting","called","serving"].includes(t.status)){
+   buttons+=`<button class="orange" onclick="changeStatus('${t.id}','skipped')">Skip</button>`;
+   buttons+=`<button class="red" onclick="changeStatus('${t.id}','cancelled')">Cancel</button>`;
+  }
+ }
+ return `<div class="token">
+  <div class="token-top"><span class="token-code">${escapeText(t.token_code)}</span><span class="badge ${statusClass(t.status)}">${escapeText(statusText(t.status))}</span></div>
+  <div class="customer">${escapeText(t.customer_name)}</div>
+  <div class="meta">टोकन नंबर: ${escapeText(t.token_number)}${t.created_at?" | समय: "+escapeText(timeText(t.created_at)):""}</div>
+  <div class="actions">${buttons}</div>
+ </div>`;
 }
-
-async function loadQueue() {
-    if (!currentShop || refreshing) return;
-
-    refreshing = true;
-
-    try {
-        const today = todayInTimezone(currentShop.timezone);
-
-        const {data,error} = await db
-            .from("queue_tokens")
-            .select("id, token_number, token_code, customer_name, status, created_at, called_at, service_id")
-            .eq("shop_id", currentShop.id)
-            .eq("queue_date", today)
-            .order("token_number", {ascending:true});
-
-        if (error) throw error;
-
-        tokens = data || [];
-        renderQueue();
-
-        $("lastUpdated").textContent =
-            "अंतिम अपडेट: " + new Date().toLocaleTimeString("hi-IN");
-
-    } catch (error) {
-        showMessage("Queue लोड नहीं हुई: " + error.message, true);
-    } finally {
-        refreshing = false;
-    }
+async function callNext(){
+ if(!currentShop){showMessage("पहले व्यवसाय चुनें।",true);return;}
+ if(tokens.some(t=>["called","serving"].includes(t.status))){showMessage("पहले मौजूदा टोकन पूरा करें या Serving शुरू करें।",true);return;}
+ const button=$("callNextBtn");button.disabled=true;button.textContent="कृपया प्रतीक्षा करें...";
+ try{
+  const {data,error}=await db.rpc("call_next_token",{p_shop_id:currentShop.id});
+  if(error)throw error;
+  $("callMessage").textContent=data?.success?("टोकन "+data.token_code+" बुलाया गया। व्यक्ति: "+data.customer_name):(data?.message||"कोई Waiting टोकन नहीं है।");
+  await loadQueue();
+ }catch(error){showMessage("Call Next में समस्या: "+error.message,true);}
+ finally{updateCallButton();}
 }
-
-function renderQueue() {
-    const waiting = tokens.filter(t => t.status === "waiting");
-    const called = tokens.filter(t => t.status === "called");
-    const serving = tokens.filter(t => t.status === "serving");
-
-    $("waitingCount").textContent = waiting.length;
-    $("calledCount").textContent = called.length;
-    $("servingCount").textContent = serving.length;
-
-    const active = tokens.filter(t =>
-        ["waiting","called","serving"].includes(t.status)
-    );
-
-    if (!active.length) {
-        $("queueList").innerHTML =
-            '<div class="empty">अभी कोई सक्रिय टोकन नहीं है।</div>';
-    } else {
-        $("queueList").innerHTML = active.map(t => tokenCard(t)).join("");
-    }
-
-    const finished = tokens.filter(t =>
-        ["completed","cancelled","skipped"].includes(t.status)
-    ).reverse();
-
-    $("finishedList").innerHTML = finished.length
-        ? finished.map(t => tokenCard(t, true)).join("")
-        : '<div class="empty">अभी कोई पूरा या बंद टोकन नहीं है।</div>';
-}
-
-function tokenCard(t, finished=false) {
-    let buttons = "";
-
-    if (!finished) {
-        if (t.status === "called") {
-            buttons += `<button class="green" onclick="changeStatus('${t.id}','serving')">▶ Serving</button>`;
-        }
-
-        if (t.status === "serving") {
-            buttons += `<button class="green" onclick="changeStatus('${t.id}','completed')">✓ Completed</button>`;
-        }
-
-        if (["waiting","called","serving"].includes(t.status)) {
-            buttons += `<button class="orange" onclick="changeStatus('${t.id}','skipped')">Skip</button>`;
-            buttons += `<button class="red" onclick="changeStatus('${t.id}','cancelled')">Cancel</button>`;
-        }
-    }
-
-    return `
-    <div class="token">
-        <div class="token-top">
-            <span class="token-code">${escapeText(t.token_code)}</span>
-            <span class="badge ${statusClass(t.status)}">${escapeText(statusText(t.status))}</span>
-        </div>
-
-        <div class="customer">${escapeText(t.customer_name)}</div>
-
-        <div class="meta">
-            टोकन नंबर: ${escapeText(t.token_number)}
-            ${t.created_at ? " | समय: " + escapeText(timeText(t.created_at)) : ""}
-        </div>
-
-        <div class="actions">${buttons}</div>
-    </div>`;
-}
-
-async function callNext() {
-    if (!currentShop) {
-        showMessage("पहले व्यवसाय चुनें।", true);
-        return;
-    }
-
-    const button = $("callNextBtn");
-    button.disabled = true;
-    button.textContent = "कृपया प्रतीक्षा करें...";
-
-    try {
-        const {data,error} = await db.rpc("call_next_token", {
-            p_shop_id: currentShop.id
-        });
-
-        if (error) throw error;
-
-        if (!data || !data.success) {
-            $("callMessage").textContent =
-                data?.message || "कोई Waiting टोकन नहीं है।";
-        } else {
-            $("callMessage").textContent =
-                "टोकन " + data.token_code + " बुलाया गया। व्यक्ति: " + data.customer_name;
-        }
-
-        await loadQueue();
-
-    } catch (error) {
-        showMessage("Call Next में समस्या: " + error.message, true);
-    } finally {
-        button.disabled = false;
-        button.textContent = "📢 CALL NEXT TOKEN";
-    }
-}
-
-/* Token status update - No confirmation alert */
-
-window.changeStatus = async function(tokenId, newStatus) {
-    if (!currentShop) return;
-
-    const token = tokens.find(t => t.id === tokenId);
-    if (!token) return;
-
-    try {
-        const {data,error} = await db.rpc("update_queue_token_status", {
-            p_shop_id: currentShop.id,
-            p_token_id: tokenId,
-            p_new_status: newStatus
-        });
-
-        if (error) throw error;
-
-        if (data && data.success === false) {
-            throw new Error(data.message || "स्थिति अपडेट नहीं हुई।");
-        }
-
-        hideMessage();
-        await loadQueue();
-
-    } catch (error) {
-        showMessage("स्थिति अपडेट नहीं हुई: " + error.message, true);
-    }
+window.startServing=async function(tokenId){
+ if(!currentShop)return;
+ try{
+  if(autoEnabled){
+   const {data,error}=await db.rpc("start_auto_queue_service",{p_shop_id:currentShop.id,p_token_id:tokenId});
+   if(error)throw error;
+   if(!data?.success)throw new Error(data?.message||"Timer शुरू नहीं हुआ।");
+   await loadSettings();
+   showMessage("टोकन "+data.token_code+" की सेवा शुरू। Timer "+data.duration_minutes+" मिनट का है।");
+  }else{
+   await updateStatusRpc(tokenId,"serving");
+  }
+  await loadQueue();
+ }catch(e){showMessage("Serving शुरू नहीं हुआ: "+e.message,true);}
 };
-
-$("shopSelect").addEventListener("change", selectShop);
-$("callNextBtn").addEventListener("click", callNext);
-
+window.pauseTimer=async function(tokenId){
+ try{
+  const {data,error}=await db.rpc("pause_auto_queue_service",{p_shop_id:currentShop.id,p_token_id:tokenId});
+  if(error)throw error;
+  showMessage("Timer Pause हुआ। "+formatSeconds(data.remaining_seconds)+" बाकी हैं।");
+  await loadQueue();
+ }catch(e){showMessage("Timer Pause नहीं हुआ: "+e.message,true);}
+};
+window.resumeTimer=async function(tokenId){
+ try{
+  const {data,error}=await db.rpc("resume_auto_queue_service",{p_shop_id:currentShop.id,p_token_id:tokenId});
+  if(error)throw error;
+  showMessage("Timer फिर शुरू हुआ।");
+  await loadQueue();
+ }catch(e){showMessage("Timer Resume नहीं हुआ: "+e.message,true);}
+};
+async function updateStatusRpc(tokenId,newStatus){
+ const {data,error}=await db.rpc("update_queue_token_status",{p_shop_id:currentShop.id,p_token_id:tokenId,p_new_status:newStatus});
+ if(error)throw error;
+ if(data&&data.success===false)throw new Error(data.message||"स्थिति अपडेट नहीं हुई।");
+}
+window.changeStatus=async function(tokenId,newStatus){
+ if(!currentShop)return;
+ const token=tokens.find(t=>t.id===tokenId);if(!token)return;
+ try{
+  if(newStatus==="completed"&&autoEnabled&&token.status==="serving"){
+   const {data,error}=await db.rpc("complete_auto_queue_service",{p_shop_id:currentShop.id,p_token_id:tokenId});
+   if(error)throw error;
+   if(!data?.success)throw new Error(data?.message||"टोकन पूरा नहीं हुआ।");
+   showMessage(data.next_token?"टोकन पूरा हुआ। अगला टोकन "+data.next_token+" Serving में शुरू हो गया।":data.message);
+  }else{
+   await updateStatusRpc(tokenId,newStatus);
+   if(newStatus==="completed")showMessage("टोकन पूरा हुआ।");
+  }
+  hideMessageIfNoError();await loadSettings();await loadQueue();
+ }catch(error){showMessage("स्थिति अपडेट नहीं हुई: "+error.message,true);}
+};
+function hideMessageIfNoError(){/* keep the operation result visible */}
+$("shopSelect").addEventListener("change",()=>selectShop().catch(e=>showMessage(e.message,true)));
+$("callNextBtn").addEventListener("click",callNext);
+$("autoToggleBtn").addEventListener("click",toggleAutoQueue);
 initialize();
-
-setInterval(() => {
-    if (currentShop) loadQueue();
-}, 5000);
-
+setInterval(()=>{if(currentShop)loadQueue();},5000);
+setInterval(()=>{
+ if(!currentShop)return;
+ document.querySelectorAll(".token").forEach(()=>{});
+ // Refresh visible timer labels once per second without querying the server.
+ const serving=tokens.filter(t=>t.status==="serving");
+ if(!serving.length)return;
+ renderQueue();
+},1000);
 })();
 </script>
-
 </body>
 </html>
